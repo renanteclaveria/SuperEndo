@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>SuperEndo: Guardian of the Endocrine System</title>
+<style>
+  :root{
+    --bg:#071B24;
+    --bg2:#0E2A36;
+    --surface:#123240;
+    --surface2:#184154;
+    --chalk:#EAF6F6;
+    --chalk-dim:#A9C7CC;
+    --gold:#FFC94D;
+    --gold-dim:#C9922E;
+    --coral:#FF5D5D;
+    --green:#5FD068;
+    --blue:#6FB8E8;
+    --teal:#2FD6C6;
+    --line:rgba(255,255,255,0.10);
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    --fantasy: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{margin:0; height:100%; overscroll-behavior:none;}
+  body{
+    background:
+      radial-gradient(ellipse at 50% -10%, #0F5C6B 0%, transparent 60%),
+      linear-gradient(180deg, var(--bg) 0%, #041016 100%);
+    color:var(--chalk); font-family:var(--fantasy); min-height:100vh;
+  }
+  #app{ max-width:900px; margin:0 auto; min-height:100vh; position:relative; padding:14px; }
+  .screen{ display:none; }
+  .screen.active{ display:block; animation:fadeIn .35s ease; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+
+  h1,h2,h3{ font-family:var(--fantasy); letter-spacing:.02em; margin:0 0 6px; }
+  .eyebrow{ font-family:var(--mono); font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--gold-dim); text-align:center; margin-bottom:4px;}
+  .title{ text-align:center; font-size:27px; color:var(--gold); text-shadow:0 0 18px rgba(255,201,77,.45), 0 2px 0 #6b3a00; margin-bottom:2px;}
+  .sub{ text-align:center; color:var(--chalk-dim); font-size:14px; max-width:440px; margin:6px auto 18px; line-height:1.5;}
+
+  /* ---- signature "player card" with holographic rotating border (from sign-in template) ---- */
+  .card-wrap{ position:relative; max-width:440px; margin:0 auto 14px; border-radius:18px; padding:2px; }
+  .card-wrap::before{
+    content:""; position:absolute; inset:0; border-radius:18px; padding:2px;
+    background:conic-gradient(from 0deg, var(--gold), var(--teal), var(--coral), var(--blue), var(--gold));
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor; mask-composite:exclude;
+    animation:spin 6s linear infinite; opacity:.85;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce){ .card-wrap::before{ animation:none; } }
+
+  .card{
+    position:relative;
+    background:linear-gradient(180deg, var(--surface) 0%, var(--surface2) 100%);
+    border:1px solid var(--line); border-radius:16px; padding:18px;
+    box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+    margin:0 auto 14px; max-width:440px;
+  }
+  .card-wrap > .card{ margin:0; }
+  label{ display:block; font-family:var(--mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--chalk-dim); margin:10px 0 5px;}
+
+  /* ---- avatar picker ---- */
+  .avatar-row{ display:flex; gap:8px; overflow-x:auto; padding:2px 0 6px; scrollbar-width:none; }
+  .avatar-row::-webkit-scrollbar{ display:none; }
+  .avatar-btn{
+    flex:0 0 auto; width:48px; height:48px; border-radius:50%; font-size:22px;
+    border:2px solid var(--line); background:#08161C; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; transition:transform .15s ease, border-color .15s ease;
+  }
+  .avatar-btn.selected{ border-color:var(--gold); background:rgba(255,201,77,.14); transform:scale(1.08); box-shadow:0 0 0 3px rgba(255,201,77,.25); }
+
+  /* ---- settings button + modal ---- */
+  #btn-settings{
+    position:fixed; top:12px; right:12px; z-index:500;
+    width:42px; height:42px; border-radius:50%; border:1px solid var(--line);
+    background:var(--surface); color:var(--chalk); font-size:19px;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 6px 16px rgba(0,0,0,.4); cursor:pointer; transition:transform .2s ease;
+  }
+  #btn-settings:active{ transform:rotate(35deg); }
+  #settings-overlay{
+    display:none; position:fixed; inset:0; z-index:600;
+    background:rgba(3,10,14,.8); align-items:center; justify-content:center; padding:20px;
+  }
+  #settings-overlay.active{ display:flex; }
+  .settings-modal{
+    background:linear-gradient(180deg, var(--surface) 0%, var(--surface2) 100%);
+    border-radius:18px; padding:22px; max-width:380px; width:100%;
+    box-shadow:0 20px 50px rgba(0,0,0,.5); border:1px solid var(--line);
+    animation:popIn .25s ease;
+  }
+  @keyframes popIn{ from{ opacity:0; transform:scale(.92); } to{ opacity:1; transform:none; } }
+  .settings-modal h2{ text-align:center; margin-bottom:16px; color:var(--gold); }
+  .settings-section{ margin-bottom:14px; }
+  .settings-section label{ margin-bottom:8px; }
+  .switch-row{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 14px; border-radius:12px; background:rgba(255,255,255,.04); border:1px solid var(--line);
+    margin-bottom:8px;
+  }
+  .switch-row .label-inline{ font-weight:700; font-size:14px; color:var(--chalk); display:flex; align-items:center; gap:8px; }
+  .switch{ position:relative; width:44px; height:25px; border-radius:999px; background:var(--line); border:none; cursor:pointer; flex:0 0 auto; transition:background .2s ease; }
+  .switch::before{ content:""; position:absolute; top:3px; left:3px; width:19px; height:19px; border-radius:50%; background:#fff; transition:transform .2s ease; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .switch.on{ background:var(--gold-dim); }
+  .switch.on::before{ transform:translateX(19px); }
+  #btn-settings-close{
+    width:100%; margin-top:6px; padding:12px; border:none; border-radius:12px;
+    background:rgba(255,255,255,.06); border:1px solid var(--line); color:var(--chalk);
+    font-family:var(--fantasy); font-weight:800; font-size:15px; cursor:pointer;
+  }
+  input[type=text], select{
+    width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--line);
+    background:#08161C; color:var(--chalk); font-size:15px; font-family:var(--fantasy);
+  }
+  select{ appearance:none; }
+  .setup-row{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .setup-error{ color:var(--coral); font-size:12.5px; min-height:16px; margin-top:8px; font-family:var(--mono);}
+  .btn{
+    width:100%; margin-top:14px; padding:13px; border:none; border-radius:12px; cursor:pointer;
+    background:linear-gradient(180deg, var(--gold) 0%, var(--gold-dim) 100%); color:#3A1F00;
+    font-weight:800; font-size:16px; letter-spacing:.03em; font-family:var(--fantasy);
+    box-shadow:0 4px 0 #7a4f0f, 0 8px 16px rgba(0,0,0,.35);
+  }
+  .btn:active{ transform:translateY(3px); box-shadow:0 1px 0 #7a4f0f; }
+  .btn.secondary{ background:linear-gradient(180deg,#1F5563,#184154); color:var(--chalk); box-shadow:0 4px 0 #0A262E, 0 8px 16px rgba(0,0,0,.3);}
+  .small-link{ text-align:center; margin-top:12px; font-family:var(--mono); font-size:12px; color:var(--blue); cursor:pointer; text-decoration:underline; }
+  .heads-up{ font-family:var(--mono); font-size:11.5px; color:var(--chalk-dim); text-align:center; margin-top:10px;}
+
+  /* Loading screen */
+  .loading-wrap{ text-align:center; margin-top:80px; }
+  .torch-row{ font-size:38px; display:flex; justify-content:center; gap:60px; margin-bottom:10px; }
+  .torch{ animation:flicker 1.4s infinite ease-in-out; display:inline-block; }
+  .torch:nth-child(2){ animation-delay:.3s; }
+  @keyframes flicker{
+    0%,100%{ opacity:1; transform:scale(1) rotate(0deg); }
+    30%{ opacity:.75; transform:scale(.95) rotate(-2deg); }
+    60%{ opacity:1; transform:scale(1.05) rotate(2deg); }
+  }
+  .gate-emoji{ font-size:78px; margin:6px 0; animation:gatePulse 1.6s infinite ease-in-out; }
+  @keyframes gatePulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.06); } }
+  .loading-text{ font-family:var(--mono); font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--chalk-dim); margin:14px 0 10px; }
+  .loading-bar-bg{ height:10px; max-width:280px; margin:0 auto; border-radius:8px; background:#08161C; border:1px solid var(--line); overflow:hidden; }
+  .loading-bar-fill{ height:100%; width:0%; border-radius:8px; background:linear-gradient(90deg,var(--gold),var(--gold-dim)); transition:width 1.8s cubic-bezier(.3,.7,.3,1); }
+
+  /* Encounter screen */
+  .encounter-wrap{ text-align:center; margin-top:32px; }
+  .encounter-dragon{ font-size:100px; display:inline-block; animation:encounterRoar 1.1s ease-in-out infinite; filter:drop-shadow(0 10px 22px rgba(0,0,0,.5)); }
+  @keyframes encounterRoar{
+    0%,100%{ transform:scale(1) rotate(0deg); }
+    15%{ transform:scale(1.08) rotate(-2deg); }
+    30%{ transform:scale(1.14) rotate(2deg); }
+    50%{ transform:scale(1.04) rotate(-1deg); }
+  }
+  .encounter-name{ color:var(--coral); font-size:20px; margin:10px 0 4px; text-shadow:0 0 14px rgba(255,93,93,.5); }
+  .encounter-tag{ font-family:var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--teal); margin-bottom:6px;}
+  .encounter-quote{
+    font-style:italic; font-size:16px; line-height:1.55; color:var(--chalk); max-width:420px; margin:10px auto 6px;
+    background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:14px; padding:14px 16px; position:relative;
+  }
+  .encounter-warn{ font-family:var(--mono); font-size:11.5px; color:var(--gold-dim); text-transform:uppercase; letter-spacing:.08em; margin:12px 0 4px; }
+
+  /* Battle screen */
+  .topbar{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+  .topbar-stat{ font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--chalk-dim); background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:10px; padding:6px 10px; }
+  .topbar-stat b{ display:block; font-size:16px; color:var(--gold); font-family:var(--fantasy); font-weight:700; }
+  .sound-toggles{ display:flex; gap:6px; }
+  .icon-btn{ background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:8px; width:34px; height:34px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:16px; }
+  .icon-btn.off{ opacity:.35; }
+
+  .arena{
+    position:relative; border-radius:18px; overflow:hidden; margin-bottom:10px;
+    background:
+      radial-gradient(ellipse at 50% 0%, #0F5C6B 0%, transparent 55%),
+      linear-gradient(180deg, #0E2A36 0%, #081821 70%, #030B10 100%);
+    border:1px solid var(--line); padding:18px 12px 10px; min-height:260px;
+  }
+  .arena.shake{ animation:shake .35s ease; }
+  @keyframes shake{
+    0%,100%{ transform:translate(0,0); } 20%{ transform:translate(-8px,2px); }
+    40%{ transform:translate(7px,-3px); } 60%{ transform:translate(-6px,1px); } 80%{ transform:translate(5px,-2px);}
+  }
+
+  .dragon-row{ display:flex; flex-direction:column; align-items:center; margin-bottom:6px; }
+  .dragon-sprite{ font-size:76px; line-height:1; filter:drop-shadow(0 8px 16px rgba(0,0,0,.5)); transition:transform .15s; }
+  .dragon-sprite.hit{ animation:hitflash .3s ease; }
+  @keyframes hitflash{ 0%{ filter:brightness(2) drop-shadow(0 0 22px #ff5d5d);} 100%{ filter:none; } }
+  .dragon-sprite.attack{ animation:dragonAttack .5s ease; }
+  @keyframes dragonAttack{ 0%{transform:scale(1);} 40%{transform:scale(1.18) rotate(-4deg);} 100%{transform:scale(1);} }
+
+  .fire-breath{
+    position:absolute; left:50%; top:70px; width:10px; height:10px; pointer-events:none;
+    background:radial-gradient(circle, #C8FFF3 0%, #4DE0C6 40%, #1FA98F 70%, transparent 80%);
+    border-radius:50%; opacity:0; transform:translate(-50%,0) scale(0.2);
+  }
+  .fire-breath.play{ animation:fireBreath .6s ease-out; }
+  @keyframes fireBreath{
+    0%{ opacity:0; transform:translate(-50%,0) scale(0.3); }
+    30%{ opacity:1; }
+    100%{ opacity:0; transform:translate(-50%, 90px) scale(3.4); }
+  }
+
+  .hero-row{ display:flex; flex-direction:column; align-items:center; margin-top:2px; }
+  .hero-sprite{ font-size:56px; line-height:1; filter:drop-shadow(0 6px 12px rgba(0,0,0,.5)); transition:transform .15s; }
+  .hero-sprite.attack{ animation:heroAttack .4s ease; }
+  @keyframes heroAttack{ 0%{transform:translateX(0) rotate(0);} 35%{transform:translateX(18px) rotate(20deg);} 100%{transform:translateX(0) rotate(0);} }
+  .hero-sprite.hit{ animation:hitflash .3s ease; }
+
+  .hp-wrap{ width:100%; max-width:320px; margin:4px auto; }
+  .hp-label{ display:flex; justify-content:space-between; font-family:var(--mono); font-size:11.5px; font-weight:700; margin-bottom:3px; color:var(--chalk); }
+  .hp-bar-bg{ height:14px; border-radius:8px; background:#08161C; border:1px solid var(--line); overflow:hidden; }
+  .hp-bar-fill{ height:100%; border-radius:8px; transition:width .5s cubic-bezier(.2,.8,.2,1); }
+  .hp-bar-fill.dragon{ background:linear-gradient(90deg,#FF5D5D,#C92E2E); }
+  .hp-bar-fill.hero{ background:linear-gradient(90deg,#5FD068,#2E9A45); }
+
+  .dmg-num{
+    position:absolute; font-family:var(--mono); font-weight:800; font-size:20px; pointer-events:none;
+    animation:floatUp 1s ease-out forwards; text-shadow:0 2px 4px rgba(0,0,0,.6);
+  }
+  @keyframes floatUp{ 0%{ transform:translateY(0); opacity:1;} 100%{ transform:translateY(-46px); opacity:0;} }
+
+  .combo-badge{
+    position:absolute; top:8px; left:50%; transform:translateX(-50%);
+    font-family:var(--mono); font-weight:800; font-size:13px; color:#0D0616;
+    background:linear-gradient(180deg,var(--gold),var(--gold-dim)); border-radius:20px; padding:4px 12px;
+    opacity:0; transition:opacity .2s; box-shadow:0 4px 10px rgba(0,0,0,.4);
+  }
+  .combo-badge.show{ opacity:1; }
+
+  /* Feedback FX: confetti, flavor badges, flashes */
+  .confetti-layer{ position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:20; }
+  .confetti-piece{ position:absolute; top:-16px; border-radius:2px; opacity:0; animation:confettiFall linear forwards; }
+  @keyframes confettiFall{
+    0%{ opacity:1; transform:translateY(0) rotate(0deg); }
+    100%{ opacity:0; transform:translateY(280px) rotate(600deg); }
+  }
+
+  .flavor-badge{
+    position:absolute; top:6px; right:10px; font-family:var(--mono); font-weight:800; font-size:14px;
+    padding:5px 12px; border-radius:20px; opacity:0; z-index:21; pointer-events:none; white-space:nowrap;
+    text-shadow:0 2px 4px rgba(0,0,0,.5);
+  }
+  .flavor-badge.hit{ background:linear-gradient(180deg,var(--gold),var(--gold-dim)); color:#3A1F00; box-shadow:0 4px 12px rgba(0,0,0,.4);}
+  .flavor-badge.miss{ background:linear-gradient(180deg,var(--coral),#8f1f1f); color:#fff; box-shadow:0 4px 12px rgba(0,0,0,.4);}
+  .flavor-badge.play{ animation:flavorPop .95s ease forwards; }
+  @keyframes flavorPop{
+    0%{ opacity:0; transform:translateY(6px) scale(.5) rotate(-6deg); }
+    18%{ opacity:1; transform:translateY(0) scale(1.12) rotate(2deg); }
+    30%{ transform:translateY(0) scale(1) rotate(0deg); }
+    78%{ opacity:1; transform:translateY(0) scale(1); }
+    100%{ opacity:0; transform:translateY(-14px) scale(.9); }
+  }
+
+  .hurt-face{
+    position:absolute; font-size:30px; opacity:0; pointer-events:none; z-index:21;
+    text-shadow:0 4px 10px rgba(0,0,0,.5); transform-origin:center bottom;
+  }
+  .hurt-face.play{ animation:hurtPop .9s ease forwards; }
+  @keyframes hurtPop{
+    0%{ opacity:0; transform:translateY(6px) scale(.4) rotate(0deg); }
+    20%{ opacity:1; transform:translateY(-10px) scale(1.25) rotate(-8deg); }
+    40%{ transform:translateY(-6px) scale(1.05) rotate(6deg); }
+    60%{ transform:translateY(-8px) scale(1.1) rotate(-4deg); }
+    100%{ opacity:0; transform:translateY(-26px) scale(.9) rotate(0deg); }
+  }
+
+  .arena-flash{ position:absolute; inset:0; pointer-events:none; opacity:0; z-index:15; border-radius:18px; }
+  .arena-flash.correct{ background:radial-gradient(ellipse at 50% 30%, rgba(95,208,104,.35), transparent 70%); animation:flashPulse .5s ease; }
+  .arena-flash.wrong{ background:radial-gradient(ellipse at 50% 60%, rgba(255,93,93,.4), transparent 70%); animation:flashPulse .55s ease; }
+  @keyframes flashPulse{ 0%{ opacity:0; } 25%{ opacity:1; } 100%{ opacity:0; } }
+
+  /* Lecture / field-notes overlay (wrong-answer teaching moment) */
+  .lecture-overlay{
+    position:fixed; inset:0; background:rgba(3,10,14,.85); display:flex; align-items:center; justify-content:center;
+    z-index:60; padding:16px; backdrop-filter:blur(1px);
+  }
+  .lecture-overlay.hidden{ display:none; }
+  .lecture-card{
+    max-width:420px; width:100%; background:
+      linear-gradient(180deg, #123240 0%, #0B222B 100%);
+    border:1px solid rgba(255,201,77,.35); border-radius:18px; padding:22px 20px;
+    box-shadow:0 20px 50px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    text-align:center; transform-origin:top center; animation:scrollUnroll .4s cubic-bezier(.2,.8,.25,1);
+    position:relative; overflow:hidden;
+  }
+  .lecture-card::before{
+    content:""; position:absolute; top:0; left:0; right:0; height:4px;
+    background:linear-gradient(90deg, var(--coral), var(--gold), var(--coral));
+  }
+  @keyframes scrollUnroll{
+    0%{ opacity:0; transform:scaleY(.3) translateY(-14px); }
+    60%{ opacity:1; transform:scaleY(1.03) translateY(0); }
+    100%{ opacity:1; transform:scaleY(1) translateY(0); }
+  }
+  .lecture-face{ font-size:46px; animation:lectureSad 1.6s ease-in-out infinite; }
+  @keyframes lectureSad{ 0%,100%{ transform:translateY(0) rotate(0deg);} 50%{ transform:translateY(-4px) rotate(-4deg);} }
+  .lecture-title{ color:var(--coral); font-size:19px; margin:6px 0 2px; text-shadow:0 0 12px rgba(255,93,93,.4); }
+  .lecture-answer{
+    font-family:var(--mono); font-size:12.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--chalk-dim);
+    margin:10px 0 2px;
+  }
+  .lecture-answer span{ display:block; font-family:var(--fantasy); font-size:18px; color:var(--gold); text-transform:none; letter-spacing:0; margin-top:3px; }
+  .lecture-divider{ height:1px; background:var(--line); margin:14px 0; }
+  .lecture-label{ font-family:var(--mono); font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--teal); margin-bottom:6px; }
+  .lecture-text{ font-size:14.5px; line-height:1.55; color:var(--chalk); text-align:left; }
+  #btn-lecture-continue{ margin-top:18px; }
+
+  /* Trivia overlay (correct-answer bonus fact) */
+  .trivia-overlay{
+    position:fixed; inset:0; background:rgba(3,10,14,.85); display:flex; align-items:center; justify-content:center;
+    z-index:60; padding:16px; backdrop-filter:blur(1px);
+  }
+  .trivia-overlay.hidden{ display:none; }
+  .trivia-card{
+    max-width:420px; width:100%; background:
+      linear-gradient(180deg, #123240 0%, #0B222B 100%);
+    border:1px solid rgba(95,208,104,.35); border-radius:18px; padding:22px 20px;
+    box-shadow:0 20px 50px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    text-align:center; transform-origin:top center; animation:scrollUnroll .4s cubic-bezier(.2,.8,.25,1);
+    position:relative; overflow:hidden;
+  }
+  .trivia-card::before{
+    content:""; position:absolute; top:0; left:0; right:0; height:4px;
+    background:linear-gradient(90deg, var(--green), var(--gold), var(--teal));
+  }
+  .trivia-face{ font-size:46px; animation:triviaBounce 1.4s ease-in-out infinite; }
+  @keyframes triviaBounce{ 0%,100%{ transform:translateY(0) rotate(0deg);} 50%{ transform:translateY(-5px) rotate(4deg);} }
+  .trivia-title{ color:var(--green); font-size:19px; margin:6px 0 2px; text-shadow:0 0 12px rgba(95,208,104,.4); }
+  .trivia-divider{ height:1px; background:var(--line); margin:14px 0; }
+  .trivia-label{ font-family:var(--mono); font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--teal); margin-bottom:6px; }
+  .trivia-text{ font-size:14.5px; line-height:1.55; color:var(--chalk); text-align:left; }
+  #btn-trivia-continue{ margin-top:18px; }
+
+  .dialogue-card{
+    background:linear-gradient(180deg, var(--surface) 0%, var(--surface2) 100%);
+    border:1px solid var(--line); border-radius:16px; padding:16px; position:relative;
+    box-shadow:0 10px 24px rgba(0,0,0,.35);
+  }
+  .dialogue-top{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .level-tag{ font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--teal); }
+  .timer-badge{ font-family:var(--mono); font-weight:800; font-size:15px; padding:3px 10px; border-radius:8px; background:rgba(255,255,255,.06); border:1px solid var(--line); }
+  .timer-badge.low{ color:var(--coral); animation:pulse .5s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.4;} }
+
+  .question-text{ font-size:18px; line-height:1.45; color:var(--chalk); min-height:48px; }
+  .points-badge{ display:inline-block; font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--gold); background:rgba(255,201,77,.12); border:1px solid rgba(255,201,77,.3); border-radius:8px; padding:2px 8px; margin-bottom:8px; }
+
+  .countdown-overlay{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column;
+    background:rgba(3,10,14,.85); border-radius:16px; z-index:5;
+  }
+  .countdown-num{ font-size:64px; font-weight:800; color:var(--gold); text-shadow:0 0 22px rgba(255,201,77,.6); animation:pop .5s ease; }
+  @keyframes pop{ 0%{ transform:scale(.4); opacity:0;} 60%{ transform:scale(1.15);} 100%{ transform:scale(1); opacity:1;} }
+
+  .answer-area{ margin-top:14px; }
+  .blanks-row{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:16px; }
+  .blank-box{
+    width:34px; height:40px; border-radius:8px; border:2px solid var(--line); background:#08161C;
+    display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-weight:800; font-size:19px; color:var(--gold);
+  }
+  .blank-box.filled{ border-color:var(--gold-dim); }
+  .blank-gap{ width:16px; }
+
+  .tile-row{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:12px; }
+  .letter-tile{
+    width:38px; height:44px; border-radius:9px; border:1px solid var(--line);
+    background:linear-gradient(180deg,#1F5563,#184154); color:var(--chalk); font-family:var(--mono);
+    font-weight:800; font-size:17px; cursor:pointer; box-shadow:0 3px 0 #0A262E;
+  }
+  .letter-tile:active{ transform:translateY(2px); box-shadow:none; }
+  .letter-tile.used{ opacity:0; pointer-events:none; }
+
+  .tile-actions{ display:flex; gap:8px; justify-content:center; }
+  .tile-actions .btn{ width:auto; padding:9px 16px; font-size:13px; margin-top:0; }
+
+  .tf-row{ display:flex; gap:12px; }
+  .tf-btn{
+    flex:1; padding:20px; border-radius:14px; border:none; cursor:pointer; font-size:20px; font-weight:800; font-family:var(--fantasy);
+    box-shadow:0 4px 0 rgba(0,0,0,.3); opacity:.55; transition:opacity .15s, transform .1s;
+  }
+  .tf-btn.true{ background:linear-gradient(180deg,#5FD068,#2E9A45); color:#fff; }
+  .tf-btn.false{ background:linear-gradient(180deg,#FF5D5D,#C92E2E); color:#fff; }
+  .tf-btn.selected{ opacity:1; outline:3px solid var(--gold); transform:scale(1.03); }
+
+  .mcq-col{ display:flex; flex-direction:column; gap:9px; margin-bottom:14px; }
+  .mcq-btn{
+    text-align:left; padding:13px 14px; border-radius:12px; border:1px solid var(--line); cursor:pointer;
+    background:linear-gradient(180deg,#1F5563,#184154); color:var(--chalk); font-family:var(--fantasy); font-size:15px;
+    opacity:.75; transition:opacity .15s, transform .1s, border-color .15s;
+  }
+  .mcq-btn .opt-letter{ font-family:var(--mono); font-weight:800; color:var(--gold); margin-right:8px; }
+  .mcq-btn.selected{ opacity:1; border-color:var(--gold); outline:2px solid var(--gold); transform:translateX(2px); }
+
+  .attack-btn{
+    background:linear-gradient(180deg,#FF7A45,#C9401E); color:#fff; box-shadow:0 4px 0 #7a2a10, 0 8px 16px rgba(0,0,0,.35);
+    opacity:1; transition:opacity .15s, transform .1s;
+  }
+  .attack-btn:disabled{ opacity:.35; cursor:not-allowed; }
+  .attack-btn:not(:disabled):active{ transform:translateY(3px); box-shadow:0 1px 0 #7a2a10; }
+
+  /* Transition / end screens */
+  .center-card{ text-align:center; max-width:460px; margin:50px auto; }
+  .big-emoji{ font-size:70px; margin-bottom:6px; }
+  .result-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:16px 0; }
+  .result-stat{ background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:12px; padding:10px; }
+  .result-stat .n{ font-size:22px; font-weight:800; color:var(--gold); }
+  .result-stat .l{ font-family:var(--mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--chalk-dim); margin-top:2px;}
+  .rank-badge{
+    display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:50%;
+    background:linear-gradient(180deg,var(--gold),var(--gold-dim)); color:#3A1F00; font-size:30px; font-weight:800;
+    margin:8px auto 4px; box-shadow:0 8px 20px rgba(0,0,0,.4);
+  }
+  .level-breakdown{ text-align:left; background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:14px 0; font-family:var(--mono); font-size:12.5px; }
+  .level-breakdown .lb-row{ display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed var(--line); }
+  .level-breakdown .lb-row:last-child{ border-bottom:none; }
+  .lb-total{ font-weight:800; color:var(--gold); }
+  .submit-status{ font-family:var(--mono); font-size:11.5px; margin-top:10px; min-height:14px; }
+
+  .modal{ position:fixed; inset:0; background:rgba(3,10,14,.85); display:flex; align-items:center; justify-content:center; z-index:70; padding:16px; }
+  .modal.hidden{ display:none; }
+  .modal-card{ max-width:400px; width:100%; background:linear-gradient(180deg, var(--surface) 0%, var(--surface2) 100%); border:1px solid var(--line); border-radius:16px; padding:20px; text-align:center; }
+  .lb-row{ display:flex; justify-content:space-between; font-family:var(--mono); font-size:13px; padding:6px 0; border-bottom:1px solid var(--line); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- SETTINGS BUTTON — fixed, present on every screen -->
+  <button id="btn-settings" title="Settings">⚙️</button>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-overlay">
+    <div class="settings-modal">
+      <h2>⚙️ Settings</h2>
+      <div class="settings-section">
+        <label>Audio</label>
+        <div class="switch-row">
+          <span class="label-inline">🎵 Music</span>
+          <button class="switch" id="btn-music-toggle"></button>
+        </div>
+        <div class="switch-row">
+          <span class="label-inline">🔊 Sound FX</span>
+          <button class="switch" id="btn-sfx-toggle"></button>
+        </div>
+      </div>
+      <button id="btn-settings-close">Close</button>
+    </div>
+  </div>
+
+  <!-- SETUP SCREEN -->
+  <section id="screen-setup" class="screen active">
+    <div class="eyebrow">Human Body • Endocrine Defense</div>
+    <h1 class="title">SuperEndo</h1>
+    <p class="sub">Guardian of the Endocrine System. Bacteria, fungi, and viruses have invaded the body's glands — only correct answers about hormones and glands can power your attacks. Defeat all three pathogens to save the body!</p>
+    <div class="card-wrap">
+      <div class="card">
+        <label>Pick your avatar</label>
+        <div class="avatar-row" id="avatar-row"><!-- populated by JS --></div>
+
+        <label for="in-name">Hero Name</label>
+        <input type="text" id="in-name" placeholder="Enter your name" autocomplete="off" maxlength="40">
+
+        <div class="setup-row">
+          <div>
+            <label for="in-grade">Grade Level</label>
+            <select id="in-grade">
+              <option value="" disabled selected>Select Grade</option>
+              <option value="7">Grade 7</option>
+              <option value="8">Grade 8</option>
+              <option value="9">Grade 9</option>
+              <option value="10">Grade 10</option>
+            </select>
+          </div>
+          <div>
+            <label for="in-section">Section</label>
+            <select id="in-section">
+              <option value="" disabled selected>Select Section</option>
+              <option value="ACACIA">ACACIA</option>
+              <option value="AGOHO">AGOHO</option>
+              <option value="ALAGAO">ALAGAO</option>
+              <option value="ALDER">ALDER</option>
+              <option value="ALMACIGA">ALMACIGA</option>
+              <option value="APITONG">APITONG</option>
+              <option value="BALAYONG">BALAYONG</option>
+              <option value="BANABA">BANABA</option>
+              <option value="BANUYO">BANUYO</option>
+              <option value="CANDLE TREE">CANDLE TREE</option>
+              <option value="CHESTNUT">CHESTNUT</option>
+              <option value="CINNAMON">CINNAMON</option>
+              <option value="CYPRESS">CYPRESS</option>
+              <option value="EUCALYPTUS">EUCALYPTUS</option>
+              <option value="FARM SCHOOL">FARM SCHOOL</option>
+              <option value="GMELINA">GMELINA</option>
+              <option value="IPIL">IPIL</option>
+              <option value="KAMAGONG">KAMAGONG</option>
+              <option value="LIPA">LIPA</option>
+              <option value="MAHOGANY">MAHOGANY</option>
+              <option value="MANGROVE">MANGROVE</option>
+              <option value="MAYAPIS">MAYAPIS</option>
+              <option value="MOLAVE">MOLAVE</option>
+              <option value="MULBERRY">MULBERRY</option>
+              <option value="NARRA">NARRA</option>
+              <option value="OAK">OAK</option>
+              <option value="PINE TREE">PINE TREE</option>
+              <option value="RYAN CAYABYAB">RYAN CAYABYAB</option>
+              <option value="TALISAY">TALISAY</option>
+              <option value="TANGUILE">TANGUILE</option>
+              <option value="TULIP">TULIP</option>
+              <option value="VIRGILIO ALMARIO">VIRGILIO ALMARIO</option>
+              <option value="YAKAL">YAKAL</option>
+              <option value="OTHERS">OTHERS</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="in-teacher">Teacher</label>
+          <select id="in-teacher" required>
+            <option value="" disabled selected>Select Teacher</option>
+            <option value="Mark John R. Battad">Mark John R. Battad</option>
+            <option value="Shela May O. Barra">Shela May O. Barra</option>
+            <option value="Michelle E. Claveria">Michelle E. Claveria</option>
+            <option value="Renante C. Claveria">Renante C. Claveria</option>
+            <option value="Mylene P. Cojuangco">Mylene P. Cojuangco</option>
+            <option value="Rowena C. Cumal">Rowena C. Cumal</option>
+            <option value="Lovelyann B. Daniel">Lovelyann B. Daniel</option>
+            <option value="Sri Laine C. Parungao">Sri Laine C. Parungao</option>
+          </select>
+        </div>
+
+        <div class="setup-error" id="setup-error"></div>
+        <p class="heads-up">⏱ Heads up: each level's clock starts the moment the battle begins — answer fast for a speed bonus!</p>
+        <button class="btn" id="btn-start">Enter the Body</button>
+        <div class="small-link" id="btn-view-lb">View Leaderboard</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOADING SCREEN -->
+  <section id="screen-loading" class="screen">
+    <div class="loading-wrap">
+      <div class="torch-row"><span class="torch">⚡</span><span class="torch">⚡</span></div>
+      <div class="gate-emoji">🩸</div>
+      <div class="loading-text" id="loading-text">Entering the Bloodstream...</div>
+      <div class="loading-bar-bg"><div class="loading-bar-fill" id="loading-bar-fill"></div></div>
+    </div>
+  </section>
+
+  <!-- ENCOUNTER / WARNING SCREEN -->
+  <section id="screen-encounter" class="screen">
+    <div class="encounter-wrap">
+      <div class="encounter-dragon" id="encounter-dragon">🦠</div>
+      <div class="encounter-tag" id="encounter-tag">Level 1 • Easy</div>
+      <h2 class="encounter-name" id="encounter-name">Bactorus the Toxic Swarm</h2>
+      <div class="encounter-quote" id="encounter-quote">"Foolish traveler..."</div>
+      <div class="encounter-warn" id="encounter-warn">⚠ Each correct answer deals 20% damage. Each wrong answer costs SuperEndo 20% HP.</div>
+      <button class="btn" id="btn-encounter-continue">I Accept the Challenge!</button>
+    </div>
+  </section>
+
+  <!-- BATTLE SCREEN -->
+  <section id="screen-battle" class="screen">
+    <div class="topbar">
+      <div class="topbar-stat">Level<b id="stat-level">1</b></div>
+      <div class="topbar-stat">Score<b id="stat-score">0</b></div>
+      <div class="topbar-stat">Correct<b id="stat-combo">0/5</b></div>
+      <div class="sound-toggles">
+        <div class="icon-btn" id="btn-music-toggle-2">🎵</div>
+        <div class="icon-btn" id="btn-sfx-toggle-2">🔊</div>
+      </div>
+    </div>
+
+    <div class="arena" id="arena">
+      <div class="arena-flash" id="arena-flash"></div>
+      <div class="confetti-layer" id="confetti-layer"></div>
+      <div class="flavor-badge" id="flavor-badge">CORRECT!</div>
+      <div class="hurt-face" id="hurt-face">😖</div>
+      <div class="combo-badge" id="combo-badge">-20% HP!</div>
+      <div class="dragon-row">
+        <div class="dragon-sprite" id="dragon-sprite">🦠</div>
+        <div class="fire-breath" id="fire-breath"></div>
+        <div class="hp-wrap">
+          <div class="hp-label"><span id="dragon-name">Pathogen</span><span id="dragon-hp-text">100%</span></div>
+          <div class="hp-bar-bg"><div class="hp-bar-fill dragon" id="dragon-hp-fill" style="width:100%"></div></div>
+        </div>
+      </div>
+      <div class="hero-row">
+        <div class="hero-sprite" id="hero-sprite">🦸</div>
+        <div class="hp-wrap">
+          <div class="hp-label"><span>SuperEndo</span><span id="hero-hp-text">100%</span></div>
+          <div class="hp-bar-bg"><div class="hp-bar-fill hero" id="hero-hp-fill" style="width:100%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dialogue-card">
+      <div class="countdown-overlay" id="countdown-overlay" style="display:none;">
+        <div class="countdown-num" id="countdown-num">3</div>
+      </div>
+      <div class="dialogue-top">
+        <span class="level-tag" id="level-tag">Level 1 — Bacterial Invasion</span>
+        <span class="timer-badge" id="timer-badge">20</span>
+      </div>
+      <div class="points-badge" id="points-badge">Worth 1 point</div>
+      <div class="question-text" id="question-text">Loading question...</div>
+
+      <div class="answer-area" id="answer-area">
+        <div class="blanks-row" id="blanks-row"></div>
+        <div class="tile-row" id="tile-row"></div>
+        <div class="tile-actions" id="word-actions">
+          <button class="btn secondary" id="btn-backspace">⌫ Backspace</button>
+          <button class="btn secondary" id="btn-clear">Clear</button>
+        </div>
+        <div class="tf-row" id="tf-row" style="display:none;">
+          <button class="tf-btn true" id="btn-true">✅ TRUE</button>
+          <button class="tf-btn false" id="btn-false">❌ FALSE</button>
+        </div>
+        <div class="mcq-col" id="mcq-row" style="display:none;"></div>
+        <button class="btn attack-btn" id="btn-attack" disabled>⚡ Strike!</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- LEVEL TRANSITION -->
+  <section id="screen-transition" class="screen">
+    <div class="center-card">
+      <div class="big-emoji" id="transition-emoji">🦠</div>
+      <h2 id="transition-title">Bactorus Neutralized!</h2>
+      <p class="sub" id="transition-sub">A stronger pathogen stirs deeper in the body...</p>
+      <div class="level-breakdown" id="transition-breakdown"></div>
+    </div>
+  </section>
+
+  <!-- VICTORY SCREEN -->
+  <section id="screen-victory" class="screen">
+    <div class="center-card">
+      <div class="big-emoji">🏆</div>
+      <h2>SuperEndo has defended the Endocrine System!</h2>
+      <div class="rank-badge" id="victory-rank">S</div>
+      <div class="result-grid">
+        <div class="result-stat"><div class="n" id="v-score">0</div><div class="l">Final Score</div></div>
+        <div class="result-stat"><div class="n" id="v-accuracy">0%</div><div class="l">Accuracy</div></div>
+        <div class="result-stat"><div class="n" id="v-correct">0</div><div class="l">Correct Answers</div></div>
+        <div class="result-stat"><div class="n" id="v-time">0:00</div><div class="l">Battle Time</div></div>
+      </div>
+      <div class="level-breakdown" id="victory-breakdown"></div>
+      <button class="btn" id="btn-restart-v">Battle Again</button>
+      <div class="small-link" id="btn-view-lb-v">View Leaderboard</div>
+    </div>
+  </section>
+
+  <!-- GAME OVER SCREEN -->
+  <section id="screen-gameover" class="screen">
+    <div class="center-card">
+      <div class="big-emoji">💀</div>
+      <h2>SuperEndo Has Fallen</h2>
+      <p class="sub">The pathogens proved too strong this time. Review your body systems and try again, hero!</p>
+      <div class="result-grid">
+        <div class="result-stat"><div class="n" id="g-score">0</div><div class="l">Score Reached</div></div>
+        <div class="result-stat"><div class="n" id="g-level">1</div><div class="l">Level Reached</div></div>
+      </div>
+      <button class="btn" id="btn-restart-g">Retry Battle</button>
+    </div>
+  </section>
+
+  <!-- WRONG ANSWER / FIELD NOTES OVERLAY -->
+  <div class="lecture-overlay hidden" id="lecture-overlay">
+    <div class="lecture-card">
+      <div class="lecture-face">😖</div>
+      <h3 class="lecture-title" id="lecture-title">The Pathogen Strikes Back!</h3>
+      <div class="lecture-answer">Correct Answer<span id="lecture-answer-text">—</span></div>
+      <div class="lecture-divider"></div>
+      <div class="lecture-label">📋 SuperEndo's Field Notes</div>
+      <p class="lecture-text" id="lecture-text"></p>
+      <button class="btn attack-btn" id="btn-lecture-continue">Return to Battle ⚡</button>
+    </div>
+  </div>
+
+  <!-- CORRECT ANSWER / TRIVIA OVERLAY -->
+  <div class="trivia-overlay hidden" id="trivia-overlay">
+    <div class="trivia-card">
+      <div class="trivia-face">🎉</div>
+      <h3 class="trivia-title">Direct Hit!</h3>
+      <div class="trivia-divider"></div>
+      <div class="trivia-label">💡 Did You Know?</div>
+      <p class="trivia-text" id="trivia-text"></p>
+      <button class="btn attack-btn" id="btn-trivia-continue">Continue Battle ⚡</button>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD MODAL -->
+  <div class="modal hidden" id="modal-leaderboard">
+    <div class="modal-card">
+      <h3>🏆 Local Leaderboard</h3>
+      <div id="leaderboard-list"></div>
+      <button class="btn secondary" id="btn-close-lb">Close</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============ CONFIG ============ */
+const GAME_ID = "superendo";
+const GAME_TITLE = "SuperEndo: Guardian of the Endocrine System";
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw7aB5zs9Q3OOtIT9vA7dHNplBXBTbeBSoLdYG9pLOWE4ftEmmYOO3Xh4CkMxJkYE4dYg/exec";
+const AVATARS = ["🦸","🧑‍🔬","🧬","🔬","🧪","🦎","🌡️","🐸"];
+const LB_KEY = "superEndoLB";
+const COUNTDOWN_SECONDS = 3;
+const QUESTION_SECONDS = 20;
+const HERO_MAX_HP = 100;
+const ENEMY_MAX_HP = 100;
+const DAMAGE_PER_CORRECT = 20; // 20% of enemy HP per correct answer
+const DAMAGE_PER_WRONG = 20;   // 20% of hero HP per wrong answer
+const QUESTIONS_PER_LEVEL = 5;
+
+const LEVELS = [
+  {
+    name:"Level 1: Bacterial Invasion",
+    enemyName:"Bactorus, the Toxic Swarm",
+    enemyEmoji:"🦠",
+    difficulty:"Easy",
+    pointValue:1,
+    warning:"I am Bactorus! I multiply in the dark corners of the body while you fumble over gland names. Answer wrong and I'll spread!",
+    pool:[
+      {type:"tf", q:"True or False: Hormones are chemical messengers that travel through the bloodstream.", answer:"True", explain:"Hormones are released by endocrine glands directly into the blood, which carries them to target organs all over the body."},
+      {type:"tf", q:"True or False: The endocrine system sends its messages through ducts, like tiny tubes.", answer:"False", explain:"Endocrine glands are ductless — they release hormones straight into the bloodstream instead of through tubes."},
+      {type:"mcq", q:"Which gland is known as the body's 'master gland'?", options:["Pituitary Gland","Thyroid Gland","Adrenal Gland","Pancreas"], answer:"Pituitary Gland", explain:"The pituitary gland is called the master gland because it releases hormones that control the activity of many other glands."},
+      {type:"mcq", q:"Which organ produces insulin?", options:["Pancreas","Liver","Stomach","Spleen"], answer:"Pancreas", explain:"The pancreas produces insulin, a hormone that helps cells absorb glucose from the blood for energy."},
+      {type:"word", q:"Identify: this butterfly-shaped gland in the neck controls the body's metabolism.", answer:"THYROID", explain:"The thyroid gland, located in the neck, produces hormones that regulate how fast the body uses energy."},
+      {type:"tf", q:"True or False: The adrenal glands sit on top of the kidneys.", answer:"True", explain:"Each adrenal gland sits right on top of a kidney and releases hormones like adrenaline and cortisol."},
+      {type:"mcq", q:"What do we call chemical messengers released by glands directly into the blood?", options:["Hormones","Enzymes","Antibodies","Vitamins"], answer:"Hormones", explain:"Hormones are the body's chemical messengers — they're carried by the blood to tissues and organs where they trigger a response."},
+      {type:"word", q:"Identify: this small, pea-sized gland in the brain directs many other glands.", answer:"PITUITARY", explain:"The pituitary gland hangs from the base of the brain and releases hormones that control growth, metabolism, and other glands."},
+      {type:"tf", q:"True or False: The pancreas is only part of the digestive system, not the endocrine system.", answer:"False", explain:"The pancreas does both jobs — it aids digestion and also acts as an endocrine gland by releasing insulin and glucagon."},
+      {type:"mcq", q:"Which of these organs is part of the endocrine system?", options:["Thyroid","Lungs","Skin","Muscles"], answer:"Thyroid", explain:"The thyroid is an endocrine gland that releases hormones controlling metabolism, unlike the lungs, skin, or muscles."},
+      {type:"word", q:"Identify: these two small glands sit above each kidney.", answer:"ADRENAL", explain:"The adrenal glands sit atop each kidney and release hormones such as adrenaline that help the body respond to stress."},
+      {type:"tf", q:"True or False: The endocrine system works closely with the nervous system to control the body.", answer:"True", explain:"The nervous and endocrine systems work together — the nervous system sends fast electrical signals while hormones provide slower, longer-lasting control."}
+    ]
+  },
+  {
+    name:"Level 2: Fungal Outbreak",
+    enemyName:"Mycora, the Mold Queen",
+    enemyEmoji:"🍄",
+    difficulty:"Average",
+    pointValue:2,
+    warning:"I am Mycora! My spores feed on confusion. Do you truly know which hormone does what — or will you crumble like decayed tissue?",
+    pool:[
+      {type:"tf", q:"True or False: Insulin helps lower blood sugar levels.", answer:"True", explain:"Insulin allows cells to take in glucose from the blood, which lowers blood sugar levels after eating."},
+      {type:"tf", q:"True or False: Growth hormone is produced by the thyroid gland.", answer:"False", explain:"Growth hormone is produced by the pituitary gland, not the thyroid — the thyroid produces thyroxine, which controls metabolism."},
+      {type:"mcq", q:"Which hormone speeds up the body's metabolism?", options:["Thyroxine","Insulin","Melatonin","Estrogen"], answer:"Thyroxine", explain:"Thyroxine, produced by the thyroid gland, controls how fast the body converts food into energy."},
+      {type:"mcq", q:"Which hormone triggers the 'fight or flight' response?", options:["Adrenaline","Insulin","Melatonin","Progesterone"], answer:"Adrenaline", explain:"Adrenaline, released by the adrenal glands, prepares the body for quick action by raising heart rate and energy."},
+      {type:"word", q:"Identify: this hormone made by the pineal gland controls the sleep-wake cycle.", answer:"MELATONIN", explain:"Melatonin is released by the pineal gland and rises in the evening to help signal the body that it's time to sleep."},
+      {type:"tf", q:"True or False: Glucagon raises blood sugar levels when they are too low.", answer:"True", explain:"Glucagon signals the liver to release stored glucose into the blood, raising blood sugar when it drops too low."},
+      {type:"mcq", q:"Which gland releases melatonin?", options:["Pineal Gland","Thymus Gland","Thyroid Gland","Ovary"], answer:"Pineal Gland", explain:"The pineal gland, located deep in the brain, produces melatonin to regulate sleep cycles."},
+      {type:"word", q:"Identify: the adrenal glands release this hormone during moments of stress.", answer:"ADRENALINE", explain:"Adrenaline is released by the adrenal glands during stress, quickly boosting heart rate, energy, and alertness."},
+      {type:"tf", q:"True or False: Testosterone is produced mainly by the ovaries.", answer:"False", explain:"Testosterone is produced mainly by the testes in males, though small amounts are also made elsewhere in the body."},
+      {type:"mcq", q:"Which hormone helps control calcium levels in the blood?", options:["Parathyroid Hormone","Insulin","Thyroxine","Cortisol"], answer:"Parathyroid Hormone", explain:"Parathyroid hormone, from the parathyroid glands, raises blood calcium levels when they drop too low."},
+      {type:"word", q:"Identify: this hormone helps children and teens grow taller.", answer:"GROWTH HORMONE", explain:"Growth hormone, released by the pituitary gland, stimulates the growth of bones and tissues during childhood and adolescence."},
+      {type:"tf", q:"True or False: The ovaries and testes are considered endocrine organs.", answer:"True", explain:"The ovaries and testes are endocrine organs because they release hormones like estrogen, progesterone, and testosterone directly into the blood."}
+    ]
+  },
+  {
+    name:"Level 3: Viral Uprising",
+    enemyName:"Vironix, the Master Virus",
+    enemyEmoji:"👾",
+    difficulty:"Difficult",
+    pointValue:3,
+    warning:"I am Vironix, and I rewrite the body's own signals against it. Only a true master of hormone balance and feedback can stop me. This is your final trial!",
+    pool:[
+      {type:"tf", q:"True or False: Negative feedback helps keep hormone levels balanced in the body.", answer:"True", explain:"In negative feedback, rising hormone levels signal the body to slow production, keeping levels within a healthy range."},
+      {type:"mcq", q:"A disorder where the body can't properly produce or use insulin is called:", options:["Diabetes Mellitus","Goiter","Hyperthyroidism","Addison's Disease"], answer:"Diabetes Mellitus", explain:"Diabetes mellitus occurs when the body doesn't produce enough insulin or can't use it properly, leading to high blood sugar."},
+      {type:"mcq", q:"An enlarged thyroid gland, often from lack of iodine, is called a:", options:["Goiter","Tumor","Cyst","Polyp"], answer:"Goiter", explain:"A goiter is a swelling of the thyroid gland, often caused by insufficient iodine in the diet, which the thyroid needs to make hormones."},
+      {type:"word", q:"Identify: this type of feedback occurs when rising hormone levels cause production to decrease.", answer:"NEGATIVE FEEDBACK", explain:"Negative feedback is the body's main way of maintaining hormone balance — rising levels signal glands to slow down production."},
+      {type:"tf", q:"True or False: Hyperthyroidism means the thyroid gland is underactive.", answer:"False", explain:"Hyperthyroidism means the thyroid is overactive, producing too much hormone; an underactive thyroid is called hypothyroidism."},
+      {type:"mcq", q:"Which brain structure links the nervous system to the endocrine system?", options:["Hypothalamus","Cerebellum","Thymus","Spinal Cord"], answer:"Hypothalamus", explain:"The hypothalamus connects the nervous and endocrine systems by controlling the pituitary gland's hormone release."},
+      {type:"word", q:"Identify: this condition is caused by low levels of thyroid hormone in the body.", answer:"HYPOTHYROIDISM", explain:"Hypothyroidism happens when the thyroid gland doesn't produce enough hormone, slowing down the body's metabolism."},
+      {type:"tf", q:"True or False: The hypothalamus controls the pituitary gland.", answer:"True", explain:"The hypothalamus sends signals that control the pituitary gland, which is why the pituitary is sometimes only called a 'relay' master gland."},
+      {type:"mcq", q:"Keeping the body's internal conditions, like hormone levels, stable is called:", options:["Homeostasis","Metabolism","Digestion","Respiration"], answer:"Homeostasis", explain:"Homeostasis is the body's process of keeping internal conditions, such as hormone levels and temperature, stable and balanced."},
+      {type:"tf", q:"True or False: Type 1 diabetes happens when the pancreas produces little to no insulin.", answer:"True", explain:"In Type 1 diabetes, the pancreas produces little or no insulin, so the body cannot regulate blood sugar on its own."},
+      {type:"word", q:"Identify: this master gland directs the activity of most other endocrine glands.", answer:"PITUITARY GLAND", explain:"The pituitary gland is called the master gland because its hormones control the activity of the thyroid, adrenals, and reproductive glands."},
+      {type:"mcq", q:"A hormone imbalance disorder caused by too much cortisol is called:", options:["Cushing's Syndrome","Grave's Disease","Goiter","Diabetes Insipidus"], answer:"Cushing's Syndrome", explain:"Cushing's Syndrome results from prolonged exposure to too much cortisol, the stress hormone released by the adrenal glands."}
+    ]
+  }
+];
+
+/* ============ AUDIO ENGINE (Web Audio API, synthesized — no files) ============ */
+const AudioEngine = {
+  ctx:null, musicGain:null, sfxGain:null,
+  musicOn:true, sfxOn:true,
+  musicTimer:null, musicStepIndex:0,
+  init(){
+    if(!this.ctx){
+      this.ctx = new (window.AudioContext||window.webkitAudioContext)();
+      this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = 0.16;
+      this.musicGain.connect(this.ctx.destination);
+      this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = 0.4;
+      this.sfxGain.connect(this.ctx.destination);
+    }
+    if(this.ctx.state === "suspended") this.ctx.resume();
+  },
+  tone(freq, dur, type, dest, startAt, peak){
+    if(!this.ctx) return;
+    type = type || "square"; dest = dest || this.sfxGain; startAt = startAt || 0; peak = peak===undefined?0.5:peak;
+    const t0 = this.ctx.currentTime + startAt;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    osc.connect(g); g.connect(dest);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+    return osc;
+  },
+  noiseBurst(dur, dest, startAt, peak){
+    if(!this.ctx) return;
+    dest = dest || this.sfxGain; startAt = startAt || 0; peak = peak===undefined?0.5:peak;
+    const t0 = this.ctx.currentTime + startAt;
+    const bufferSize = this.ctx.sampleRate * dur;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for(let i=0;i<bufferSize;i++){ data[i] = (Math.random()*2-1) * (1 - i/bufferSize); }
+    const src = this.ctx.createBufferSource(); src.buffer = buffer;
+    const filter = this.ctx.createBiquadFilter(); filter.type="highpass"; filter.frequency.value=1800;
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(peak, t0); g.gain.exponentialRampToValueAtTime(0.001, t0+dur);
+    src.connect(filter); filter.connect(g); g.connect(dest);
+    src.start(t0);
+  },
+  sword(){ if(!this.sfxOn) return; this.init(); this.noiseBurst(0.12, this.sfxGain, 0, 0.5); this.tone(1200,0.08,"square",this.sfxGain,0.01,0.25); },
+  roar(){ if(!this.sfxOn) return; this.init();
+    const t0=this.ctx.currentTime; const osc=this.ctx.createOscillator(); const g=this.ctx.createGain();
+    osc.type="sawtooth"; osc.frequency.setValueAtTime(180,t0); osc.frequency.exponentialRampToValueAtTime(70,t0+0.5);
+    g.gain.setValueAtTime(0.0001,t0); g.gain.linearRampToValueAtTime(0.35,t0+0.06); g.gain.exponentialRampToValueAtTime(0.001,t0+0.55);
+    osc.connect(g); g.connect(this.sfxGain); osc.start(t0); osc.stop(t0+0.6);
+    this.noiseBurst(0.35, this.sfxGain, 0.02, 0.2);
+  },
+  correct(){ if(!this.sfxOn) return; this.init(); this.tone(523.25,0.13,"square",this.sfxGain,0,0.35); this.tone(659.25,0.13,"square",this.sfxGain,0.1,0.35); this.tone(783.99,0.22,"square",this.sfxGain,0.2,0.4); },
+  wrong(){ if(!this.sfxOn) return; this.init(); this.tone(220,0.2,"sawtooth",this.sfxGain,0,0.35); this.tone(160,0.28,"sawtooth",this.sfxGain,0.14,0.35); },
+  timeout(){ this.wrong(); },
+  levelClear(){ if(!this.sfxOn) return; this.init();
+    [523.25,659.25,783.99,1046.5].forEach((f,i)=> this.tone(f,0.18,"square",this.sfxGain,i*0.12,0.35));
+  },
+  victory(){ if(!this.sfxOn) return; this.init();
+    const seq=[523.25,523.25,523.25,659.25,783.99,1046.5];
+    seq.forEach((f,i)=> this.tone(f,0.22,"square",this.sfxGain,i*0.16,0.4));
+  },
+  gameOver(){ if(!this.sfxOn) return; this.init();
+    [392,349.23,311.13,261.63].forEach((f,i)=> this.tone(f,0.35,"triangle",this.sfxGain,i*0.28,0.35));
+  },
+  /* Original upbeat 8-bit style loop (not any copyrighted melody) */
+  melody:[
+    659.25,659.25,0,659.25,0,523.25,659.25,0,783.99,0,0,0,392.00,0,0,0,
+    523.25,0,0,392.00,0,0,329.63,0,0,349.23,0,392.00,0,440.00,466.16,440.00,
+    392.00,0,329.63,392.00,440.00,0,349.23,329.63,0,293.66,0,0,0,0,0,0
+  ],
+  startMusic(){
+    if(!this.musicOn) return;
+    this.init();
+    this.stopMusic();
+    const stepDur = 0.14;
+    const playStep = () => {
+      if(!this.musicOn) return;
+      const freq = this.melody[this.musicStepIndex % this.melody.length];
+      if(freq > 0){ this.tone(freq, stepDur*0.9, "square", this.musicGain, 0, 0.22); }
+      this.musicStepIndex++;
+      this.musicTimer = setTimeout(playStep, stepDur*1000);
+    };
+    playStep();
+  },
+  stopMusic(){ if(this.musicTimer){ clearTimeout(this.musicTimer); this.musicTimer=null; } },
+  toggleMusic(){ this.musicOn = !this.musicOn; if(this.musicOn){ this.startMusic(); } else { this.stopMusic(); } return this.musicOn; },
+  toggleSfx(){ this.sfxOn = !this.sfxOn; return this.sfxOn; }
+};
+
+/* ============ STATE ============ */
+const state = {
+  player:{}, selectedAvatar:AVATARS[0], levelIndex:0, dragonHP:0, heroHP:HERO_MAX_HP,
+  score:0, levelCorrect:0, correctCount:0, totalAttempts:0,
+  queue:[], currentQuestion:null, currentAnswerLetters:[], filledLetters:[], tileButtons:[],
+  countdownInterval:null, timerInterval:null, timeLeft:QUESTION_SECONDS, inputLocked:true,
+  startTime:null, levelStartTime:null, levelResults:[]
+};
+
+const $ = id => document.getElementById(id);
+
+/* ============ SCREEN NAV ============ */
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  $(id).classList.add("active");
+}
+
+/* ============ AVATAR PICKER ============ */
+function buildAvatarRow(){
+  const wrap = $("avatar-row");
+  wrap.innerHTML = "";
+  AVATARS.forEach(a=>{
+    const btn = document.createElement("button");
+    btn.className = "avatar-btn" + (a === state.selectedAvatar ? " selected" : "");
+    btn.textContent = a;
+    btn.type = "button";
+    btn.addEventListener("click", ()=>{
+      state.selectedAvatar = a;
+      buildAvatarRow();
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+/* ============ SETTINGS BUTTON + MODAL ============ */
+function syncSettingsUI(){
+  $("btn-music-toggle").classList.toggle("on", AudioEngine.musicOn);
+  $("btn-sfx-toggle").classList.toggle("on", AudioEngine.sfxOn);
+}
+$("btn-settings").addEventListener("click", ()=>{
+  syncSettingsUI();
+  $("settings-overlay").classList.add("active");
+});
+$("btn-settings-close").addEventListener("click", ()=>{
+  $("settings-overlay").classList.remove("active");
+});
+$("settings-overlay").addEventListener("click", (e)=>{
+  if(e.target.id === "settings-overlay") $("settings-overlay").classList.remove("active");
+});
+$("btn-music-toggle").addEventListener("click", ()=>{
+  AudioEngine.toggleMusic();
+  syncSettingsUI();
+  syncTopbarSoundIcons();
+});
+$("btn-sfx-toggle").addEventListener("click", ()=>{
+  AudioEngine.toggleSfx();
+  syncSettingsUI();
+  syncTopbarSoundIcons();
+});
+
+/* ============ SETUP ============ */
+function syncTopbarSoundIcons(){
+  $("btn-music-toggle-2").classList.toggle("off", !AudioEngine.musicOn);
+  $("btn-sfx-toggle-2").classList.toggle("off", !AudioEngine.sfxOn);
+}
+$("btn-music-toggle-2").addEventListener("click", ()=>{ AudioEngine.toggleMusic(); syncTopbarSoundIcons(); syncSettingsUI(); });
+$("btn-sfx-toggle-2").addEventListener("click", ()=>{ AudioEngine.toggleSfx(); syncTopbarSoundIcons(); syncSettingsUI(); });
+
+$("btn-start").addEventListener("click", ()=>{
+  const name = $("in-name").value.trim();
+  const grade = $("in-grade").value;
+  const section = $("in-section").value;
+  const teacher = $("in-teacher").value;
+  const err = $("setup-error");
+  if(!name || !grade || !section || !teacher){
+    err.textContent = "Please complete all fields before entering the body.";
+    return;
+  }
+  err.textContent = "";
+  state.player = {name, grade, section, teacher, avatar: state.selectedAvatar};
+  try{ localStorage.setItem(GAME_ID + "_lastStudent", JSON.stringify(state.player)); }catch(e){}
+  AudioEngine.init();
+  AudioEngine.startMusic();
+  syncTopbarSoundIcons();
+  syncSettingsUI();
+  enterBody();
+});
+
+const LOADING_MESSAGES = ["Entering the Bloodstream...", "Activating the glands...", "The pathogen stirs..."];
+function enterBody(){
+  showScreen("screen-loading");
+  const fill = $("loading-bar-fill");
+  const textEl = $("loading-text");
+  fill.style.width = "0%";
+  let msgIndex = 0;
+  textEl.textContent = LOADING_MESSAGES[0];
+  requestAnimationFrame(()=> requestAnimationFrame(()=>{ fill.style.width = "100%"; }));
+  const msgTimer = setInterval(()=>{
+    msgIndex++;
+    if(msgIndex < LOADING_MESSAGES.length){ textEl.textContent = LOADING_MESSAGES[msgIndex]; }
+  }, 700);
+  setTimeout(()=>{
+    clearInterval(msgTimer);
+    startGame();
+  }, 2200);
+}
+
+(function prefill(){
+  buildAvatarRow();
+  syncSettingsUI();
+  try{
+    const last = JSON.parse(localStorage.getItem(GAME_ID + "_lastStudent"));
+    if(last){
+      $("in-name").value = last.name || "";
+      if(last.grade) $("in-grade").value = last.grade;
+      if(last.section) $("in-section").value = last.section;
+      if(last.teacher) $("in-teacher").value = last.teacher;
+      if(last.avatar){ state.selectedAvatar = last.avatar; buildAvatarRow(); }
+    }
+  }catch(e){}
+})();
+
+/* ============ LEADERBOARD ============ */
+function saveToLeaderboard(finalScore, rank){
+  let lb = [];
+  try{ lb = JSON.parse(localStorage.getItem(LB_KEY)) || []; }catch(e){ lb = []; }
+  lb.push({ name: state.player.name, score: finalScore, rank, date: new Date().toLocaleDateString() });
+  lb.sort((a,b)=> b.score - a.score);
+  lb = lb.slice(0,10);
+  try{ localStorage.setItem(LB_KEY, JSON.stringify(lb)); }catch(e){}
+}
+function renderLeaderboard(){
+  let lb = [];
+  try{ lb = JSON.parse(localStorage.getItem(LB_KEY)) || []; }catch(e){ lb = []; }
+  const list = $("leaderboard-list");
+  if(lb.length===0){ list.innerHTML = '<p class="sub">No battles recorded yet.</p>'; return; }
+  list.innerHTML = lb.map((e,i)=> `<div class="lb-row"><span>${i+1}. ${escapeHtml(e.name)} (${e.rank})</span><span>${e.score}</span></div>`).join("");
+}
+function escapeHtml(s){ const d=document.createElement("div"); d.textContent=s; return d.innerHTML; }
+function openLeaderboard(){ renderLeaderboard(); $("modal-leaderboard").classList.remove("hidden"); }
+
+/* ============ MASTER RECORD SUBMISSION ============
+   Sheet columns: Timestamp | Quiz Title | Student Name | Grade | Section |
+   Score | Time | Speed Bonus | Total Score
+   (Timestamp is added by the script itself.) */
+function submitToMasterRecord(extraFields){
+  if(!SCRIPT_URL || SCRIPT_URL.includes("PASTE_YOUR")){
+    console.warn("SCRIPT_URL not set — skipping Master Record submission.");
+    return Promise.resolve(null);
+  }
+  const formData = new FormData();
+  formData.append("quizTitle", GAME_TITLE);
+  formData.append("studentName", state.player?.name || "");
+  formData.append("grade", state.player?.grade || "");
+  formData.append("section", state.player?.section || "");
+  formData.append("teacher", state.player?.teacher || "");
+  Object.entries(extraFields || {}).forEach(([k,v])=> formData.append(k, v));
+
+  return fetch(SCRIPT_URL, { method:"POST", body: formData })
+    .then(res => res.text())
+    .catch(err => { console.error("Master Record submission failed:", err); return null; });
+}
+$("btn-view-lb").addEventListener("click", openLeaderboard);
+$("btn-view-lb-v").addEventListener("click", openLeaderboard);
+$("btn-close-lb").addEventListener("click", ()=> $("modal-leaderboard").classList.add("hidden"));
+
+/* ============ GAME FLOW ============ */
+function startGame(){
+  state.levelIndex = 0;
+  state.heroHP = HERO_MAX_HP;
+  state.score = 0;
+  state.correctCount = 0;
+  state.totalAttempts = 0;
+  state.startTime = Date.now();
+  state.levelResults = [];
+  updateHeroBar();
+  showEncounter(0);
+}
+
+function showEncounter(i){
+  const lvl = LEVELS[i];
+  $("encounter-dragon").textContent = lvl.enemyEmoji;
+  $("encounter-tag").textContent = "Level " + (i+1) + " • " + lvl.difficulty + " (" + lvl.pointValue + " pt each)";
+  $("encounter-name").textContent = lvl.enemyName;
+  $("encounter-quote").textContent = "\u201C" + lvl.warning + "\u201D";
+  $("encounter-warn").textContent = "⚠ Each correct answer deals 20% damage to " + lvl.enemyName.split(",")[0] + ". Each wrong answer costs SuperEndo 20% HP.";
+  showScreen("screen-encounter");
+  AudioEngine.init();
+  AudioEngine.roar();
+}
+
+$("btn-encounter-continue").addEventListener("click", ()=>{
+  const i = state.levelIndex;
+  showScreen("screen-battle");
+  startLevel(i);
+});
+
+function shuffledQueueFor(levelIndex){
+  const arr = LEVELS[levelIndex].pool.slice();
+  for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+  return arr;
+}
+
+function startLevel(i){
+  const lvl = LEVELS[i];
+  state.dragonHP = ENEMY_MAX_HP;
+  state.queue = shuffledQueueFor(i);
+  state.levelCorrect = 0;
+  state.levelStartTime = Date.now();
+  $("stat-level").textContent = (i+1);
+  $("stat-combo").textContent = "0/" + QUESTIONS_PER_LEVEL;
+  $("dragon-name").textContent = lvl.enemyName;
+  $("dragon-sprite").textContent = lvl.enemyEmoji;
+  $("level-tag").textContent = lvl.name;
+  $("points-badge").textContent = "Worth " + lvl.pointValue + " point" + (lvl.pointValue>1?"s":"") + " • " + lvl.difficulty;
+  updateDragonBar(true);
+  nextQuestion();
+}
+
+function nextQuestion(){
+  if(state.queue.length === 0){ state.queue = shuffledQueueFor(state.levelIndex); }
+  state.currentQuestion = state.queue.shift();
+  renderQuestion(state.currentQuestion);
+  runCountdown();
+}
+
+function runCountdown(){
+  state.inputLocked = true;
+  const overlay = $("countdown-overlay");
+  const numEl = $("countdown-num");
+  overlay.style.display = "flex";
+  let n = COUNTDOWN_SECONDS;
+  numEl.textContent = n;
+  numEl.style.animation = "none"; void numEl.offsetWidth; numEl.style.animation = "";
+  clearInterval(state.countdownInterval);
+  state.countdownInterval = setInterval(()=>{
+    n--;
+    if(n <= 0){
+      clearInterval(state.countdownInterval);
+      overlay.style.display = "none";
+      state.inputLocked = false;
+      startTimer();
+    } else {
+      numEl.textContent = n;
+      numEl.style.animation = "none"; void numEl.offsetWidth; numEl.style.animation = "";
+    }
+  }, 1000);
+}
+
+function startTimer(){
+  state.timeLeft = QUESTION_SECONDS;
+  const badge = $("timer-badge");
+  badge.textContent = state.timeLeft;
+  badge.classList.remove("low");
+  clearInterval(state.timerInterval);
+  state.timerInterval = setInterval(()=>{
+    state.timeLeft--;
+    badge.textContent = state.timeLeft;
+    if(state.timeLeft <= 5) badge.classList.add("low");
+    if(state.timeLeft <= 0){
+      clearInterval(state.timerInterval);
+      if(!state.inputLocked){ handleResult(false, true); }
+    }
+  }, 1000);
+}
+
+function renderQuestion(q){
+  $("question-text").textContent = q.q;
+  $("combo-badge").classList.remove("show");
+  state.selectedAnswer = null;
+  const attackBtn = $("btn-attack");
+  attackBtn.disabled = true;
+
+  $("tf-row").style.display = "none";
+  $("mcq-row").style.display = "none";
+  $("word-actions").style.display = "none";
+  $("blanks-row").innerHTML = "";
+  $("tile-row").innerHTML = "";
+  $("mcq-row").innerHTML = "";
+
+  if(q.type === "tf"){
+    $("tf-row").style.display = "flex";
+    $("btn-true").classList.remove("selected");
+    $("btn-false").classList.remove("selected");
+  } else if(q.type === "mcq"){
+    $("mcq-row").style.display = "flex";
+    buildMcqUI(q.options);
+  } else {
+    $("word-actions").style.display = "flex";
+    buildWordAnswerUI(q.answer);
+  }
+}
+
+function buildMcqUI(options){
+  const shuffled = options.slice();
+  for(let i=shuffled.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]; }
+  const letters = ["A","B","C","D"];
+  const row = $("mcq-row");
+  row.innerHTML = "";
+  shuffled.forEach((opt, i)=>{
+    const btn = document.createElement("button");
+    btn.className = "mcq-btn";
+    btn.innerHTML = `<span class="opt-letter">${letters[i]}.</span>${escapeHtml(opt)}`;
+    btn.dataset.value = opt;
+    btn.addEventListener("click", ()=>{
+      if(state.inputLocked) return;
+      document.querySelectorAll(".mcq-btn").forEach(b=> b.classList.remove("selected"));
+      btn.classList.add("selected");
+      state.selectedAnswer = opt;
+      $("btn-attack").disabled = false;
+      AudioEngine.init();
+      AudioEngine.tone(700, 0.05, "square", AudioEngine.sfxGain, 0, 0.15);
+    });
+    row.appendChild(btn);
+  });
+}
+
+function buildWordAnswerUI(answer){
+  const upper = answer.toUpperCase();
+  const letters = upper.split("");
+  // Only non-space positions are fillable; track which letter-index each fillable slot maps to.
+  state.letterPositions = [];
+  letters.forEach((ch, idx)=>{ if(ch !== " ") state.letterPositions.push(idx); });
+  state.filledLetters = new Array(state.letterPositions.length).fill(null);
+
+  // Blanks (spaces become visual gaps, not fillable boxes)
+  const blanksRow = $("blanks-row");
+  blanksRow.innerHTML = "";
+  letters.forEach((ch, idx)=>{
+    if(ch === " "){
+      const gap = document.createElement("div");
+      gap.className = "blank-gap";
+      blanksRow.appendChild(gap);
+    } else {
+      const box = document.createElement("div");
+      box.className = "blank-box";
+      box.id = "blank-" + idx;
+      blanksRow.appendChild(box);
+    }
+  });
+
+  // Tile bank: correct letters (non-space) + 3 distractors, shuffled
+  const correctLetters = letters.filter(ch => ch !== " ");
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const distractors = [];
+  while(distractors.length < 3){
+    const c = alphabet[Math.floor(Math.random()*alphabet.length)];
+    if(!correctLetters.includes(c) && !distractors.includes(c)) distractors.push(c);
+  }
+  const bank = correctLetters.concat(distractors);
+  for(let i=bank.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [bank[i],bank[j]]=[bank[j],bank[i]]; }
+
+  const tileRow = $("tile-row");
+  tileRow.innerHTML = "";
+  state.tileButtons = [];
+  bank.forEach((letter, i)=>{
+    const btn = document.createElement("button");
+    btn.className = "letter-tile";
+    btn.textContent = letter;
+    btn.dataset.letter = letter;
+    btn.dataset.used = "0";
+    btn.addEventListener("click", ()=> onTileClick(btn, letter));
+    tileRow.appendChild(btn);
+    state.tileButtons.push(btn);
+  });
+}
+
+function onTileClick(btn, letter){
+  if(state.inputLocked) return;
+  if(btn.dataset.used === "1") return;
+  const nextEmpty = state.filledLetters.findIndex(v => v === null);
+  if(nextEmpty === -1) return;
+  state.filledLetters[nextEmpty] = {letter, btn};
+  btn.dataset.used = "1";
+  btn.classList.add("used");
+  const box = $("blank-" + state.letterPositions[nextEmpty]);
+  if(box){ box.textContent = letter; box.classList.add("filled"); }
+  AudioEngine.init();
+  AudioEngine.tone(700, 0.05, "square", AudioEngine.sfxGain, 0, 0.15);
+  updateWordAttackState();
+}
+
+function updateWordAttackState(){
+  const full = state.filledLetters.every(v => v !== null);
+  $("btn-attack").disabled = !full;
+}
+
+$("btn-backspace").addEventListener("click", ()=>{
+  if(state.inputLocked) return;
+  for(let i=state.filledLetters.length-1;i>=0;i--){
+    if(state.filledLetters[i] !== null){
+      const {btn} = state.filledLetters[i];
+      btn.dataset.used = "0"; btn.classList.remove("used");
+      const box = $("blank-" + state.letterPositions[i]);
+      if(box){ box.textContent = ""; box.classList.remove("filled"); }
+      state.filledLetters[i] = null;
+      break;
+    }
+  }
+  updateWordAttackState();
+});
+$("btn-clear").addEventListener("click", ()=>{
+  if(state.inputLocked) return;
+  state.filledLetters.forEach((v, i)=>{
+    if(v){ v.btn.dataset.used="0"; v.btn.classList.remove("used"); }
+    const box = $("blank-" + state.letterPositions[i]);
+    if(box){ box.textContent = ""; box.classList.remove("filled"); }
+  });
+  state.filledLetters = state.filledLetters.map(()=>null);
+  updateWordAttackState();
+});
+
+$("btn-true").addEventListener("click", ()=>{
+  if(state.inputLocked) return;
+  $("btn-true").classList.add("selected"); $("btn-false").classList.remove("selected");
+  state.selectedAnswer = "True";
+  $("btn-attack").disabled = false;
+  AudioEngine.init(); AudioEngine.tone(700, 0.05, "square", AudioEngine.sfxGain, 0, 0.15);
+});
+$("btn-false").addEventListener("click", ()=>{
+  if(state.inputLocked) return;
+  $("btn-false").classList.add("selected"); $("btn-true").classList.remove("selected");
+  state.selectedAnswer = "False";
+  $("btn-attack").disabled = false;
+  AudioEngine.init(); AudioEngine.tone(700, 0.05, "square", AudioEngine.sfxGain, 0, 0.15);
+});
+
+$("btn-attack").addEventListener("click", submitAnswer);
+
+function submitAnswer(){
+  if(state.inputLocked) return;
+  const q = state.currentQuestion;
+  let correct = false;
+  if(q.type === "tf" || q.type === "mcq"){
+    if(state.selectedAnswer === null) return;
+    correct = state.selectedAnswer === q.answer;
+  } else {
+    if(!state.filledLetters.every(v => v !== null)) return;
+    const attempt = state.filledLetters.map(v => v.letter).join("");
+    const correctLetters = q.answer.toUpperCase().replace(/ /g,"");
+    correct = attempt === correctLetters;
+  }
+  handleResult(correct);
+}
+
+function spawnDamageNumber(text, color, targetSelector){
+  const target = document.querySelector(targetSelector);
+  const arena = $("arena");
+  const rect = target.getBoundingClientRect();
+  const arenaRect = arena.getBoundingClientRect();
+  const el = document.createElement("div");
+  el.className = "dmg-num";
+  el.textContent = text;
+  el.style.color = color;
+  el.style.left = (rect.left - arenaRect.left + rect.width/2 - 20) + "px";
+  el.style.top = (rect.top - arenaRect.top) + "px";
+  arena.appendChild(el);
+  setTimeout(()=> el.remove(), 1000);
+}
+
+/* ============ RESULT FX: confetti, flavor text, hurt face ============ */
+const CONFETTI_COLORS = ["#FFC94D","#5FD068","#6FB8E8","#2FD6C6","#FF5D5D","#EAF6F6"];
+function spawnConfetti(count){
+  const layer = $("confetti-layer");
+  const arenaW = $("arena").clientWidth || 300;
+  count = count || 26;
+  for(let i=0;i<count;i++){
+    const el = document.createElement("div");
+    el.className = "confetti-piece";
+    const size = 5 + Math.random()*5;
+    el.style.width = size + "px";
+    el.style.height = (size*0.4 + Math.random()*6) + "px";
+    el.style.left = (Math.random()*arenaW) + "px";
+    el.style.background = CONFETTI_COLORS[Math.floor(Math.random()*CONFETTI_COLORS.length)];
+    const dur = 0.7 + Math.random()*0.6;
+    el.style.animationDuration = dur + "s";
+    el.style.animationDelay = (Math.random()*0.15) + "s";
+    layer.appendChild(el);
+    setTimeout(()=> el.remove(), (dur+0.2)*1000);
+  }
+}
+
+const HIT_FLAVORS = ["CORRECT!","CRITICAL HIT!","NICE ONE!","BOOM!","ANTIBODIES ENGAGED!"];
+const MISS_FLAVORS = ["OUCH!","MISSED!","NOT QUITE!","INFECTED!"];
+function showFlavorBadge(kind){
+  const el = $("flavor-badge");
+  el.classList.remove("play","hit","miss");
+  void el.offsetWidth;
+  const list = kind === "hit" ? HIT_FLAVORS : MISS_FLAVORS;
+  el.textContent = list[Math.floor(Math.random()*list.length)];
+  el.classList.add(kind, "play");
+  setTimeout(()=> el.classList.remove("play"), 950);
+}
+
+const HURT_FACES = ["😖","😵","🥴","😣"];
+function showHurtFace(){
+  const el = $("hurt-face");
+  const heroRect = $("hero-sprite").getBoundingClientRect();
+  const arenaRect = $("arena").getBoundingClientRect();
+  el.style.left = (heroRect.left - arenaRect.left + heroRect.width/2 - 16) + "px";
+  el.style.top = (heroRect.top - arenaRect.top - 26) + "px";
+  el.textContent = HURT_FACES[Math.floor(Math.random()*HURT_FACES.length)];
+  el.classList.remove("play");
+  void el.offsetWidth;
+  el.classList.add("play");
+  setTimeout(()=> el.classList.remove("play"), 900);
+}
+
+function flashArena(kind){
+  const el = $("arena-flash");
+  el.classList.remove("correct","wrong");
+  void el.offsetWidth;
+  el.classList.add(kind);
+}
+
+function showLectureOverlay(q){
+  $("lecture-overlay").querySelector(".lecture-face").textContent = HURT_FACES[Math.floor(Math.random()*HURT_FACES.length)];
+  $("lecture-answer-text").textContent = q.answer;
+  $("lecture-text").textContent = q.explain || "Review how glands and hormones work together to keep the body balanced.";
+  $("lecture-overlay").classList.remove("hidden");
+}
+function hideLectureOverlay(){
+  $("lecture-overlay").classList.add("hidden");
+}
+$("btn-lecture-continue").addEventListener("click", ()=>{
+  hideLectureOverlay();
+  resolveTurn();
+});
+
+function showTriviaOverlay(q){
+  $("trivia-text").textContent = q.explain || "Hormones and glands work together to keep the body's internal balance steady.";
+  $("trivia-overlay").classList.remove("hidden");
+}
+function hideTriviaOverlay(){
+  $("trivia-overlay").classList.add("hidden");
+}
+$("btn-trivia-continue").addEventListener("click", ()=>{
+  hideTriviaOverlay();
+  resolveTurn();
+});
+
+function resolveTurn(){
+  if(state.dragonHP <= 0){ levelComplete(); }
+  else if(state.heroHP <= 0){ gameOver(); }
+  else { nextQuestion(); }
+}
+
+function handleResult(correct, isTimeout){
+  if(state.inputLocked) return;
+  state.inputLocked = true;
+  $("btn-attack").disabled = true;
+  clearInterval(state.timerInterval);
+  state.totalAttempts++;
+  const lvl = LEVELS[state.levelIndex];
+
+  if(correct){
+    state.correctCount++;
+    state.levelCorrect++;
+    state.dragonHP = Math.max(0, state.dragonHP - DAMAGE_PER_CORRECT);
+    state.score += lvl.pointValue;
+
+    AudioEngine.sword();
+    AudioEngine.correct();
+    $("hero-sprite").classList.add("attack");
+    $("dragon-sprite").classList.add("hit");
+    $("arena").classList.add("shake");
+    spawnDamageNumber("-20%", "#FF5D5D", "#dragon-sprite");
+    spawnConfetti(26);
+    showFlavorBadge("hit");
+    flashArena("correct");
+    $("combo-badge").textContent = "-20% HP!"; $("combo-badge").classList.add("show");
+    $("stat-combo").textContent = state.levelCorrect + "/" + QUESTIONS_PER_LEVEL;
+    setTimeout(()=>{ $("hero-sprite").classList.remove("attack"); $("dragon-sprite").classList.remove("hit"); $("arena").classList.remove("shake"); }, 500);
+
+  } else {
+    state.heroHP = Math.max(0, state.heroHP - DAMAGE_PER_WRONG);
+    AudioEngine.roar();
+    AudioEngine.wrong();
+    $("dragon-sprite").classList.add("attack");
+    $("hero-sprite").classList.add("hit");
+    $("arena").classList.add("shake");
+    $("fire-breath").classList.add("play");
+    spawnDamageNumber("-20%", "#5FD068", "#hero-sprite");
+    showFlavorBadge("miss");
+    showHurtFace();
+    flashArena("wrong");
+    setTimeout(()=>{ $("dragon-sprite").classList.remove("attack"); $("hero-sprite").classList.remove("hit"); $("arena").classList.remove("shake"); $("fire-breath").classList.remove("play"); }, 650);
+  }
+
+  $("stat-score").textContent = state.score;
+  updateDragonBar(); updateHeroBar();
+
+  if(correct){
+    const q = state.currentQuestion;
+    setTimeout(()=>{ showTriviaOverlay(q); }, 1200);
+  } else {
+    const q = state.currentQuestion;
+    setTimeout(()=>{
+      $("lecture-title").textContent = isTimeout ? "Too Slow, SuperEndo!" : "The Pathogen Strikes Back!";
+      showLectureOverlay(q);
+    }, 900);
+  }
+}
+
+function updateDragonBar(instant){
+  const pct = Math.max(0, state.dragonHP);
+  const fill = $("dragon-hp-fill");
+  if(instant){ fill.style.transition = "none"; }
+  fill.style.width = pct + "%";
+  if(instant){ void fill.offsetWidth; fill.style.transition = ""; }
+  $("dragon-hp-text").textContent = pct + "%";
+}
+function updateHeroBar(){
+  const pct = Math.max(0, state.heroHP);
+  $("hero-hp-fill").style.width = pct + "%";
+  $("hero-hp-text").textContent = pct + "%";
+}
+
+function speedBonusFor(seconds){
+  if(seconds < 120) return 3;
+  if(seconds < 180) return 2;
+  if(seconds < 300) return 1;
+  return 0;
+}
+function formatTime(totalSeconds){
+  const m = Math.floor(totalSeconds/60), s = Math.round(totalSeconds%60);
+  return `${m}:${s.toString().padStart(2,"0")}`;
+}
+
+function levelComplete(){
+  AudioEngine.levelClear();
+  const lvl = LEVELS[state.levelIndex];
+  const elapsedSeconds = state.levelStartTime ? (Date.now()-state.levelStartTime)/1000 : 0;
+  const bonus = speedBonusFor(elapsedSeconds);
+  const baseScore = state.levelCorrect * lvl.pointValue;
+  state.score += bonus;
+  $("stat-score").textContent = state.score;
+  state.levelResults.push({
+    name: lvl.name, difficulty: lvl.difficulty, baseScore, bonus,
+    time: formatTime(elapsedSeconds)
+  });
+
+  if(state.levelIndex >= LEVELS.length-1){
+    victory();
+    return;
+  }
+  showScreen("screen-transition");
+  $("transition-emoji").textContent = lvl.enemyEmoji;
+  $("transition-title").textContent = lvl.enemyName.split(",")[0] + " Neutralized!";
+  $("transition-sub").textContent = "A stronger pathogen stirs deeper in the body...";
+  $("transition-breakdown").innerHTML =
+    `<div class="lb-row"><span>Base Score (${baseScore>0?state.levelCorrect:0}×${lvl.pointValue}pt)</span><span>${baseScore}</span></div>` +
+    `<div class="lb-row"><span>Speed Bonus (cleared in ${formatTime(elapsedSeconds)})</span><span>+${bonus}</span></div>`;
+  setTimeout(()=>{
+    state.levelIndex++;
+    showEncounter(state.levelIndex);
+  }, 3200);
+}
+
+function computeAccuracy(){
+  return state.totalAttempts>0 ? Math.round((state.correctCount/state.totalAttempts)*100) : 0;
+}
+function computeRank(accuracy){
+  if(accuracy >= 95) return "S";
+  if(accuracy >= 85) return "A";
+  if(accuracy >= 75) return "B";
+  return "C";
+}
+
+function victory(){
+  clearInterval(state.timerInterval); clearInterval(state.countdownInterval);
+  AudioEngine.victory();
+  const accuracy = computeAccuracy();
+  const rank = computeRank(accuracy);
+  const finalScore = state.score;
+  const totalSeconds = state.startTime ? Math.round((Date.now()-state.startTime)/1000) : 0;
+
+  $("v-score").textContent = finalScore;
+  $("v-accuracy").textContent = accuracy + "%";
+  $("v-correct").textContent = state.correctCount + "/" + state.totalAttempts;
+  $("v-time").textContent = formatTime(totalSeconds);
+  $("victory-rank").textContent = rank;
+
+  let breakdownHtml = state.levelResults.map(r=>
+    `<div class="lb-row"><span>${escapeHtml(r.name)} (${r.difficulty})</span><span>${r.baseScore} +${r.bonus}</span></div>`
+  ).join("");
+  breakdownHtml += `<div class="lb-row lb-total"><span>Total Score</span><span>${finalScore}</span></div>`;
+  $("victory-breakdown").innerHTML = breakdownHtml;
+
+  showScreen("screen-victory");
+  saveToLeaderboard(finalScore, rank);
+  const baseScoreSum = state.levelResults.reduce((sum,r)=> sum + r.baseScore, 0);
+  const bonusSum = state.levelResults.reduce((sum,r)=> sum + r.bonus, 0);
+  submitToMasterRecord({
+    score: baseScoreSum,
+    time: formatTime(totalSeconds),
+    speedBonus: bonusSum,
+    totalScore: finalScore
+  });
+}
+
+function gameOver(){
+  clearInterval(state.timerInterval); clearInterval(state.countdownInterval);
+  AudioEngine.gameOver();
+  $("g-score").textContent = state.score;
+  $("g-level").textContent = state.levelIndex+1;
+  showScreen("screen-gameover");
+  const totalSeconds = state.startTime ? Math.round((Date.now()-state.startTime)/1000) : 0;
+  const baseScoreSum = state.levelResults.reduce((sum,r)=> sum + r.baseScore, 0);
+  const bonusSum = state.levelResults.reduce((sum,r)=> sum + r.bonus, 0);
+  submitToMasterRecord({
+    score: baseScoreSum,
+    time: formatTime(totalSeconds),
+    speedBonus: bonusSum,
+    totalScore: state.score
+  });
+}
+
+$("btn-restart-v").addEventListener("click", restartToSetup);
+$("btn-restart-g").addEventListener("click", restartToSetup);
+function restartToSetup(){
+  clearInterval(state.timerInterval); clearInterval(state.countdownInterval);
+  AudioEngine.stopMusic();
+  showScreen("screen-setup");
+}
+
+})();
+</script>
+</body>
+</html>
